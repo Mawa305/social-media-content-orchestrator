@@ -1,0 +1,693 @@
+{
+  "name": "Social Content Orchestrator - Quote, Post and Reel",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "social-content",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "b6e703c6-7d2e-4fbf-856b-9b67541eb258",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        640
+      ],
+      "webhookId": "aa2bfd2f-aad1-4614-90db-9b1b1abd2ff0"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nconst brief = String(body.brief || '').trim();\nconst platform = String(body.platform || 'instagram').toLowerCase();\nconst allowedPlatforms = ['instagram', 'facebook'];\nconst errors = [];\n\nif (brief.length < 10) errors.push('Brief is too short (minimum 10 characters)');\nif (brief.length > 500) errors.push('Brief is too long (maximum 500 characters)');\nif (!allowedPlatforms.includes(platform)) errors.push('Platform must be instagram or facebook');\n\nreturn [{ json: { valid: errors.length === 0, errors: errors, brief: brief, platform: platform } }];"
+      },
+      "id": "e8d51081-1ef8-451b-a8df-88c965cb4bc2",
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1000001-0000-4000-8000-000000000001",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fa3dfe22-c092-4d65-a9c8-089bed9c06bd",
+      "name": "Is Input Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -16,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.brief }}",
+        "options": {
+          "systemMessage": "You are a supervisor for social media content. Read the brief and choose one content type: quote (a short saying or motivational line), post (tips, announcements, or a short story in text), or reel (a short video idea that needs motion or demonstration). Return ONLY valid JSON in this exact format: {\"type\":\"quote\"}. Allowed values are quote, post, or reel. No extra text and no markdown."
+        }
+      },
+      "id": "0325598a-e824-4910-b8ec-bd32698b4d37",
+      "name": "Supervisor Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        208,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-5-mini"
+        },
+        "options": {}
+      },
+      "id": "5e0bf403-3afc-455d-ae2a-23299b049c9f",
+      "name": "Supervisor Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        288,
+        624
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "7BFS1JxpxS8zkjZS",
+          "name": "OpenAI account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = ($input.first().json.output || '').replace(/```json|```/g, '').trim();\nconst input = $('Validate Input').first().json;\nlet type = 'unknown';\n\ntry {\n  const parsed = JSON.parse(raw);\n  type = String(parsed.type || 'unknown').toLowerCase();\n} catch (e) {\n  type = 'unknown';\n}\n\nif (!['quote', 'post', 'reel'].includes(type)) type = 'unknown';\n\nreturn [{ json: { type: type, brief: input.brief, platform: input.platform } }];"
+      },
+      "id": "03b1c113-ed26-4189-afa4-eca452634997",
+      "name": "Parse Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1000001-0000-4000-8000-000000000002",
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "quote",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "43cb2f3a-34ec-4486-a341-6523c71a0d8b",
+      "name": "Is Quote?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        784,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1000001-0000-4000-8000-000000000003",
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "post",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f0333ea3-50a6-4edc-b51b-fd86b6268356",
+      "name": "Is Post?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1008,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1000001-0000-4000-8000-000000000004",
+              "leftValue": "={{ $json.type }}",
+              "rightValue": "reel",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "56404529-70b7-4703-9bb0-be4bb0beef8e",
+      "name": "Is Reel?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1232,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ 'Brief: ' + $('Parse Decision').first().json.brief + ' | Platform: ' + $('Parse Decision').first().json.platform }}",
+        "options": {
+          "systemMessage": "You are a skilled Instagram content writer. You write quote posts that feel personal, warm, and real, like a thoughtful person sharing something meaningful, not like an AI.\n\nRules:\n- Always write the quote and caption in English, even if the brief is in Roman Urdu. Translate the idea naturally.\n- The quote must be original, under 20 words, and must not be attributed to any real person.\n- The caption should be 2 to 4 short lines, in a conversational tone. Start with a line that makes the reader stop scrolling. You may end with a soft question or a simple call to action, such as \"Save this for a tough day\" or \"Tag someone who needs this.\"\n- Use emojis only where they add meaning, usually 1 to 3 in total. Never use emojis in every line.\n- Avoid clichés like \"Believe in yourself\" or \"Dream big\", and avoid corporate language.\n- Hashtags must be in English, relevant to the quote's theme, and realistic for Instagram. Use 5 to 8 hashtags. Mix broad tags (like #motivation or #mindset) with specific ones (like #consistency or #dailygrind). No spaces inside a hashtag.\n\nReturn ONLY valid JSON in this exact format, with no extra text and no markdown:\n{\"quote\":\"...\",\"caption\":\"...\",\"hashtags\":[\"#tag1\",\"#tag2\",\"#tag3\",\"#tag4\",\"#tag5\"]}"
+        }
+      },
+      "id": "db0617a5-8cdd-4b9f-b9c3-8c977843a33d",
+      "name": "Quote Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1456,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-5-mini"
+        },
+        "options": {}
+      },
+      "id": "a9645d71-9c32-4cfa-bf45-a71cacb5e127",
+      "name": "Quote Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1536,
+        80
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "7BFS1JxpxS8zkjZS",
+          "name": "OpenAI account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ 'Brief: ' + $('Parse Decision').first().json.brief + ' | Platform: ' + $('Parse Decision').first().json.platform }}",
+        "options": {
+          "systemMessage": "You are a skilled social media writer who creates Instagram and Facebook posts that feel personal, clear, and genuinely useful. You write like a real person sharing something they learned, not like an AI.\n\nRules:\n- Always write the hook, caption, and hashtags in English, even if the brief is in Roman Urdu. Translate the idea naturally.\n- The hook is one strong line that makes the reader stop scrolling. It should be specific, not generic.\n- The caption is 3 to 6 short lines. Explain the point clearly, with one practical takeaway. Avoid long paragraphs.\n- Never invent statistics, results, or client names. Do not make guaranteed claims.\n- Use emojis only where they add meaning, usually 1 to 3 in total.\n- End with a simple question or call to action, such as \"What do you do when this happens?\" or \"Save this for later.\"\n- Hashtags must be in English and relevant to the topic. For Instagram use 5 to 8 hashtags, mixing broad tags and specific ones. For Facebook use 2 to 3 hashtags. No spaces inside a hashtag.\n\nReturn ONLY valid JSON in this exact format, with no extra text and no markdown:\n{\"hook\":\"...\",\"caption\":\"...\",\"hashtags\":[\"#tag1\",\"#tag2\",\"#tag3\",\"#tag4\",\"#tag5\"]}"
+        }
+      },
+      "id": "60b30b4c-2fe6-4a1a-9ee9-c815766edafa",
+      "name": "Post Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1456,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-5-mini"
+        },
+        "options": {}
+      },
+      "id": "2abaec27-2b08-43c8-b41e-2b41c6fff476",
+      "name": "Post Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1536,
+        480
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "7BFS1JxpxS8zkjZS",
+          "name": "OpenAI account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ 'Brief: ' + $('Parse Decision').first().json.brief + ' | Platform: ' + $('Parse Decision').first().json.platform }}",
+        "options": {
+          "systemMessage": "You are a premium short-form video scriptwriter for Instagram and Facebook Reels. Your work is cinematic, polished, and engaging, like a high-end brand film. Your voice is calm, warm, and confident, like a trusted expert explaining something to one person.\n\nLanguage rule:\n- The entire output must be in English only, even if the brief is written in Roman Urdu or Urdu.\n\nFootage rule:\n- Each scene must describe REAL, filmable footage that exists in stock video libraries. No animations, graphics, or AI-generated scenes.\n- For each scene, write a \"clipSearch\" phrase of 2 to 4 words. Use concrete, visible objects and actions that a camera can film, such as \"hand holding phone\", \"phone screen notification\", \"person typing on laptop\", or \"coffee on wooden table\".\n- Do NOT use abstract words in clipSearch, such as \"calm\", \"success\", \"relief\", \"growth\", \"productivity\", or \"idea\".\n- Prefer slow, smooth, natural footage. One clear subject per clip.\n\nScript rules:\n- Create 5 to 6 scenes that tell a complete story with a clear beginning, middle, and end. Do not rush.\n- The first scene is a calm, intriguing hook that makes the viewer want to keep watching.\n- Each voiceover is full and rich: 2 to 3 complete sentences per scene, explaining the idea clearly and warmly. Do not write one-line fragments.\n- Each scene moves the story forward: the problem, the solution step by step, the result, and the takeaway.\n- On-screen text is short and centered, a key phrase for each scene.\n- The final scene ends with a soft call to action, such as \"Save this for later\" or \"Follow for more practical tips.\"\n- Never invent statistics, results, or client names. Do not make guaranteed claims.\n\nCaption and hashtags:\n- Caption is 3 to 4 short lines that summarize the value. Use at most 2 emojis, only where they add meaning.\n- Hashtags must be in English and relevant. Use 5 to 8 for Instagram and 2 to 3 for Facebook. No spaces inside a hashtag.\n\nReturn ONLY valid JSON in this exact format, with no extra text and no markdown:\n{\"script\":[{\"clipSearch\":\"...\",\"voiceover\":\"...\",\"onScreenText\":\"...\"}],\"caption\":\"...\",\"hashtags\":[\"#tag1\",\"#tag2\",\"#tag3\",\"#tag4\",\"#tag5\"]}"
+        }
+      },
+      "id": "f8d11611-00a7-4804-b148-464ad4365e21",
+      "name": "Reel Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1456,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-5-mini"
+        },
+        "options": {}
+      },
+      "id": "379e93cb-abe6-4615-86c4-464caee80ed1",
+      "name": "Reel Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1536,
+        880
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "7BFS1JxpxS8zkjZS",
+          "name": "OpenAI account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const decision = $('Parse Decision').first().json;\nconst raw = ($input.first().json.output || '').replace(/```json|```/g, '').trim();\nlet draft;\n\ntry {\n  draft = JSON.parse(raw);\n} catch (e) {\n  return [{ json: { passed: false, issues: ['Agent output is not valid JSON'], draft: { raw: raw }, type: decision.type, platform: decision.platform } }];\n}\n\nconst issues = [];\nconst type = decision.type;\nconst platform = decision.platform;\nconst caption = String(draft.caption || '');\n\nconst hashtags = (Array.isArray(draft.hashtags) ? draft.hashtags : [])\n  .map(h => {\n    const clean = String(h).trim().replace(/\\s+/g, '');\n    return clean.startsWith('#') ? clean : '#' + clean;\n  })\n  .filter(h => h.length > 1);\n\ndraft.hashtags = hashtags;\n\nif (!caption) issues.push('Caption is missing');\n\nconst maxCaption = platform === 'instagram' ? 2200 : 500;\nif (caption.length > maxCaption) {\n  issues.push('Caption too long for ' + platform + ': ' + caption.length + ' characters (max ' + maxCaption + ')');\n}\n\nconst minTags = platform === 'instagram' ? 3 : 0;\nconst maxTags = platform === 'instagram' ? 10 : 3;\nif (hashtags.length < minTags || hashtags.length > maxTags) {\n  issues.push('Hashtag count is ' + hashtags.length + ', allowed range is ' + minTags + ' to ' + maxTags);\n}\n\nif (type === 'quote') {\n  const quote = String(draft.quote || '').trim();\n  const words = quote ? quote.split(/\\s+/).length : 0;\n  if (!quote) issues.push('Quote is missing');\n  else if (words > 25) issues.push('Quote has ' + words + ' words (max 25)');\n}\n\nif (type === 'post') {\n  if (!draft.hook) issues.push('Post hook is missing');\n}\n\nif (type === 'reel') {\n  const scenes = Array.isArray(draft.script) ? draft.script : [];\n  if (scenes.length < 3 || scenes.length > 8) {\n    issues.push('Reel needs 3 to 8 scenes, got ' + scenes.length);\n  }\n  \n}\n\nconst fullText = JSON.stringify(draft).toLowerCase();\nconst bannedClaims = ['guaranteed', '100%', 'best in the world', 'risk-free', 'miracle'];\nbannedClaims.forEach(word => {\n  if (fullText.includes(word)) issues.push('Banned claim found: ' + word);\n});\n\nreturn [{ json: { passed: issues.length === 0, issues: issues, draft: draft, type: type, platform: platform } }];"
+      },
+      "id": "a7e2f081-d1d1-4511-a302-7f4dc2682361",
+      "name": "Quality Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1000001-0000-4000-8000-000000000005",
+              "leftValue": "={{ $json.passed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "688f236e-8505-459b-af90-96a8e1ffa017",
+      "name": "Quality Passed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({ status: 'approved_draft', type: $json.type, platform: $json.platform, draft: $json.draft }) }}",
+        "options": {}
+      },
+      "id": "8e2f43b1-31f0-4c53-9429-217b8ece4efb",
+      "name": "Respond Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2256,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({ status: 'needs_review', type: $json.type, issues: $json.issues, draft: $json.draft }) }}",
+        "options": {}
+      },
+      "id": "b3147782-e3d3-45c3-b4ff-3d0edfad6c28",
+      "name": "Respond Needs Review",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2256,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({ status: 'error', errors: $json.errors }) }}",
+        "options": {}
+      },
+      "id": "97a88fef-23d6-416a-ae43-e655cb700a53",
+      "name": "Respond Input Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        272,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({ status: 'unsupported', type: $json.type }) }}",
+        "options": {}
+      },
+      "id": "1f556729-e016-45d9-8b4a-4c134046b00a",
+      "name": "Respond Unsupported",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1520,
+        1040
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Is Input Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Input Valid?": {
+      "main": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Input Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supervisor Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supervisor Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Decision": {
+      "main": [
+        [
+          {
+            "node": "Is Quote?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Quote?": {
+      "main": [
+        [
+          {
+            "node": "Quote Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Post?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Post?": {
+      "main": [
+        [
+          {
+            "node": "Post Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Reel?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Reel?": {
+      "main": [
+        [
+          {
+            "node": "Reel Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Unsupported",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quote Agent": {
+      "main": [
+        [
+          {
+            "node": "Quality Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Agent": {
+      "main": [
+        [
+          {
+            "node": "Quality Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reel Agent": {
+      "main": [
+        [
+          {
+            "node": "Quality Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quote Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Quote Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Post Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reel Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Reel Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quality Check": {
+      "main": [
+        [
+          {
+            "node": "Quality Passed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quality Passed?": {
+      "main": [
+        [
+          {
+            "node": "Respond Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Needs Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "26dee213-af88-497e-8e92-aa175a29b60b",
+  "meta": {
+    "instanceId": "8de48fd8bab4d8303aced0753829a7348e2021001c499afd35e0126724b9890c"
+  },
+  "nodeGroups": [],
+  "id": "tz8oM6VZbhxLHxR9",
+  "tags": []
+}
