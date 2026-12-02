@@ -1,0 +1,136 @@
+{
+  "name": "Reel Clip Fetcher (Pixabay)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reel-clips",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "fc1328bf-882a-4bdf-9032-c5552ecbe457",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -352,
+        16
+      ],
+      "webhookId": "98044a31-a423-43f8-b919-ef9350047c0a"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nconst script = body.script || (body.draft && body.draft.script) || [];\nif (!script.length) {\n  return [{ json: { error: 'No script found in request body' } }];\n}\nreturn script.map((s, i) => ({\n  json: {\n    index: i,\n    clipSearch: String(s.clipSearch || '').trim(),\n    voiceover: s.voiceover || '',\n    onScreenText: s.onScreenText || ''\n  }\n}));"
+      },
+      "id": "55ba3a2d-0244-4e9c-a9f1-c301fe3be730",
+      "name": "Split Scenes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -128,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://pixabay.com/api/videos/?key=YOUR_PIXABAY_KEY&q={{ encodeURIComponent($json.clipSearch) }}&per_page=5&safesearch=true",
+        "options": {}
+      },
+      "id": "5d68b232-b805-4e50-b209-9b8fad46e76c",
+      "name": "Search Pixabay",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        96,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const scenes = $('Split Scenes').all();\nconst responses = $input.all();\nconst stop = ['a', 'an', 'the', 'of', 'in', 'on', 'with', 'and', 'to', 'at', 'for', 'close', 'up'];\n\nconst clips = responses.map((r, i) => {\n  const scene = scenes[i] ? scenes[i].json : {};\n  const words = String(scene.clipSearch || '').toLowerCase().split(/\\s+/).filter(w => w && !stop.includes(w));\n  const hits = (r.json && r.json.hits) || [];\n  let best = null, bestScore = -1;\n\n  for (const h of hits) {\n    const tags = String(h.tags || '').toLowerCase();\n    const v = h.videos || {};\n    const opts = [v.large, v.medium, v.small].filter(x => x && x.url);\n    if (!opts.length) continue;\n    const portrait = opts.find(x => x.height > x.width);\n    const chosen = portrait || opts[0];\n    let score = words.filter(w => tags.includes(w)).length;\n    if (portrait) score += 2;\n    if (h.duration && h.duration >= 4) score += 1;\n    if (score > bestScore) { bestScore = score; best = { url: chosen.url, score: score, tags: h.tags }; }\n  }\n\n  return {\n    scene: i + 1,\n    clipSearch: scene.clipSearch || '',\n    voiceover: scene.voiceover || '',\n    onScreenText: scene.onScreenText || '',\n    clipUrl: best ? best.url : null,\n    matchScore: best ? best.score : 0,\n    clipTags: best ? best.tags : null,\n    found: !!best\n  };\n});\n\nreturn [{ json: { allFound: clips.every(c => c.found), clips: clips } }];"
+      },
+      "id": "0d3d989c-4c5e-49a2-a156-e982dd692410",
+      "name": "Pick Best Clip",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        304,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "ef35b285-6d51-486f-88f8-41ab60b9f23c",
+      "name": "Respond Clips",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        528,
+        16
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Split Scenes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Scenes": {
+      "main": [
+        [
+          {
+            "node": "Search Pixabay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Pixabay": {
+      "main": [
+        [
+          {
+            "node": "Pick Best Clip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Best Clip": {
+      "main": [
+        [
+          {
+            "node": "Respond Clips",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "b572d77b-77e1-4554-a53c-2f7ee4da6e72",
+  "meta": {
+    "instanceId": "8de48fd8bab4d8303aced0753829a7348e2021001c499afd35e0126724b9890c"
+  },
+  "nodeGroups": [],
+  "id": "hcQSCacNOGHL7a7Q",
+  "tags": []
+}
