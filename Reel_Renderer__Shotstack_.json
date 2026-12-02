@@ -1,0 +1,188 @@
+{
+  "name": "Reel Renderer (Shotstack)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reel-render",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1c522940-d4a4-4b53-9495-d3a8eed140bc",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        16
+      ],
+      "webhookId": "9d84d834-653d-4792-8af8-11342a03cf1d"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst clips = body.clips || [];\nif (!clips.length) return [{ json: { error: 'No clips received' } }];\nif (clips.some(c => !c.clipUrl)) return [{ json: { error: 'One or more scenes have no clip' } }];\n\nlet start = 0;\nconst videoClips = [], titleClips = [], voiceClips = [];\n\nfor (const c of clips) {\n  const words = (c.voiceover || '').split(/\\s+/).filter(Boolean).length;\n  const length = Math.max(5, Math.round(words / 2) + 2);\n  videoClips.push({ asset: { type: 'video', src: c.clipUrl, volume: 0 }, start: start, length: length, fit: 'cover' });\n  titleClips.push({ asset: { type: 'title', text: c.onScreenText || '', style: 'minimal', color: '#f5f0e1', size: 'small', position: 'bottom' }, start: start + 0.5, length: Math.max(1, length - 1) });\n  voiceClips.push({ asset: { type: 'text-to-speech', text: c.voiceover || '', voice: 'Joanna' }, start: start, length: length });\n  start += length;\n}\n\nconst payload = {\n  timeline: { background: '#0b1020', tracks: [ { clips: titleClips }, { clips: voiceClips }, { clips: videoClips } ] },\n  output: { format: 'mp4', resolution: 'hd', aspectRatio: '9:16' }\n};\nreturn [{ json: { payload: payload, sceneCount: clips.length } }];"
+      },
+      "id": "4474889c-1dfb-46a9-b995-a63027a1ea88",
+      "name": "Build Timeline",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.shotstack.io/edit/stage/render",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "YOUR_SHOTSTACK_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {}
+      },
+      "id": "f76a4c54-7228-47fb-a154-0354321fdbd4",
+      "name": "Send Render Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 20
+      },
+      "id": "cab21f84-e273-4d7c-8025-4e1adc6dfaa6",
+      "name": "Wait for Render",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        16
+      ],
+      "webhookId": "aee837d5-9a4f-4495-a678-3a81546613f5"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.shotstack.io/edit/stage/render/{{ $('Send Render Request').first().json.response.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "YOUR_SHOTSTACK_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "117d043e-c8af-4005-bf46-10dfdec2a6cd",
+      "name": "Check Render Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({ status: $json.response.status, url: $json.response.url || null, scenes: $('Build Timeline').first().json.sceneCount, renderId: $('Send Render Request').first().json.response.id }) }}",
+        "options": {}
+      },
+      "id": "32ef6960-6b63-418f-88a4-557f260ebb57",
+      "name": "Respond Render",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        16
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Build Timeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Timeline": {
+      "main": [
+        [
+          {
+            "node": "Send Render Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Render Request": {
+      "main": [
+        [
+          {
+            "node": "Wait for Render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Render": {
+      "main": [
+        [
+          {
+            "node": "Check Render Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Render Status": {
+      "main": [
+        [
+          {
+            "node": "Respond Render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "1520f590-769a-4c23-890a-a6045938b5c8",
+  "meta": {
+    "instanceId": "8de48fd8bab4d8303aced0753829a7348e2021001c499afd35e0126724b9890c"
+  },
+  "nodeGroups": [],
+  "id": "Ymdm73HdWO7aAX6c",
+  "tags": []
+}
